@@ -302,6 +302,11 @@ class VisuDesign extends IPSModule
      */
     public function GetCSS(): string
     {
+        // Vor KR_READY (Start) und beim Herunterfahren ist die Instanzschnittstelle evtl. nicht verfügbar
+        // ("InstanceInterface is not available" bei ReadPropertyInteger); Kacheln holen das CSS danach erneut.
+        if (IPS_GetKernelRunlevel() !== KR_READY) {
+            return '';
+        }
         $css = [];
         foreach (['light', 'dark'] as $mode) {
             $s = '';
@@ -320,6 +325,9 @@ class VisuDesign extends IPSModule
     /** JSON {"light":{...},"dark":{...},"mid":{...}}; mid = Einzelfarbe für Stellen ohne Dark-Mode-Erkennung. */
     public function GetColors(): string
     {
+        if (IPS_GetKernelRunlevel() !== KR_READY) {
+            return '{}';
+        }
         $out = ['light' => [], 'dark' => [], 'mid' => []];
         foreach (array_keys(self::TOKENS) as $token) {
             foreach (array_keys($out) as $mode) {
