@@ -187,6 +187,10 @@ Das Skript stellt `w5tTheme()` bereit; Module rufen es bei jedem Neuzeichnen auf
 
 In `tile.css` daraus: `--w5t-acctext` (`.btn.acc`), `--w5t-on-bad` (`.badge`, `.btn.bad.solid`), `--w5t-on-warn` (`.badge.warn`), `--w5t-inv` (`.btn.solid`).
 Schriften: Text in Work Sans, große Werte (`.st .v`) in Coolvetica → Poppins → Arial, `.lbl` fett und gesperrt. Karten mit 12 px Radius.
+
+### Ab 1.9: eine Schrift, Kachel-Überschrift
+
+Alle Kacheln verwenden Poppins (die Symcon-Visualisierung lädt sie in jede Kachel; Work Sans und Coolvetica wurden nie geladen und fielen auf Arial zurück). Große Werte bleiben fett. Neue Klasse `.kt` für die Überschrift in der Kachel, wenn der Symcon-Titel in den visuellen Einstellungen ausgeblendet ist: 18 px, normal (nicht fett), in der kleinen Ansicht 14 px.
 Die Werte nach dem Komma (ohne Design-Instanz) entsprechen dem Theme Velologe.
 
 ## Lizenz

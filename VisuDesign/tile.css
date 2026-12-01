@@ -5,7 +5,7 @@ body{--w5t-acctext:var(--w5-acctext,var(--w5t-fg));--w5t-on-bad:var(--w5-onalarm
 body.dark{--w5t-acctext:var(--w5-acctext,var(--w5t-fg));--w5t-on-bad:var(--w5-onalarm,#292826);--w5t-on-warn:var(--w5-onwarn,#292826);--w5t-inv:#292826}
 html,body{margin:0;background:transparent}
 .w5t,.w5t *{box-sizing:border-box}
-.w5t{font-family:"Work Sans",Arial,"Poppins",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:14px;line-height:1.35;color:var(--w5t-fg);display:flex;flex-direction:column;gap:12px;padding:2px 6px 4px 0}
+.w5t{font-family:"Poppins",Arial,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:14px;line-height:1.35;color:var(--w5t-fg);display:flex;flex-direction:column;gap:12px;padding:2px 6px 4px 0}
 .w5t div,.w5t span,.w5t b,.w5t summary{color:var(--w5t-fg)}
 .w5t .lbl,.w5t .sub,.w5t .facts span,.w5t .hint,.w5t .meta,.w5t .bar span,.w5t summary::after{color:var(--w5t-muted)}
 .w5t .bad,.w5t .bad *,.w5t .facts b.bad{color:var(--w5t-bad)}
@@ -14,7 +14,7 @@ html,body{margin:0;background:transparent}
 .w5t .lbl{font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase}
 .w5t .head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
 .w5t .st{display:flex;flex-direction:column;gap:2px;min-width:0}
-.w5t .st .v{display:flex;align-items:center;gap:10px;font-family:"Coolvetica","Poppins",Arial,sans-serif;font-size:26px;font-weight:700;line-height:1.1}
+.w5t .st .v{display:flex;align-items:center;gap:10px;font-family:inherit;font-size:26px;font-weight:700;line-height:1.1}
 .w5t .st .v.bad{color:var(--w5t-bad)}
 .w5t .dot{width:12px;height:12px;border-radius:50%;flex:none;display:inline-block;background:var(--w5t-muted)}
 .w5t .dot.ok{background:var(--w5t-accent);box-shadow:0 0 0 4px rgba(128,128,128,.18);box-shadow:0 0 0 4px color-mix(in srgb,var(--w5t-accent) 25%,transparent)}
@@ -129,3 +129,6 @@ body.dark{--w5t-hot:var(--w5-warm,#F07A64);--w5t-cold:var(--w5-water,#6FA4EE);--
 .w5t .ib.ghost:hover{background:var(--w5t-bg2)}
 .w5t option{color:CanvasText;background:Canvas}
 .w5t .ask{outline:2px solid var(--w5t-bad);outline-offset:2px}
+/* ab 1.9: eine Schrift (Poppins, lädt die Symcon-Visualisierung in jede Kachel); Kachel-Überschrift statt Symcon-Titel, nicht fett */
+.w5t .kt{font-size:18px;font-weight:400;line-height:1.2;flex:none}
+body.compact .w5t .kt{font-size:14px}
