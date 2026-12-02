@@ -193,6 +193,10 @@ Schriften: Text in Work Sans, große Werte (`.st .v`) in Coolvetica → Poppins 
 Alle Kacheln verwenden Poppins (die Symcon-Visualisierung lädt sie in jede Kachel; Work Sans und Coolvetica wurden nie geladen und fielen auf Arial zurück). Große Werte bleiben fett. Neue Klasse `.kt` für die Überschrift in der Kachel, wenn der Symcon-Titel in den visuellen Einstellungen ausgeblendet ist: 18 px, normal (nicht fett), in der kleinen Ansicht 14 px.
 Die Werte nach dem Komma (ohne Design-Instanz) entsprechen dem Theme Velologe.
 
+### Ab 1.9.2: Überschrift in der eigenen Kachel
+
+Eigenschaft „Überschrift in der eigenen Kachel“ (Standard „Visu Design“, leer = keine), wie bei den Kachel-Modulen.
+
 ## Lizenz
 
 MIT

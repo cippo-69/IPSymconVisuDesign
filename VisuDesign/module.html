@@ -82,7 +82,9 @@ input[type=text] { flex: 1; min-width: 140px; min-height: 38px; border: 1px soli
 /* kleine Kachel: nur aktives Theme und Auswahl */
 body.compact .full { display: none !important; }
 body:not(.compact) .chips { display: none; }
-body.compact #vd { padding-top: 44px; gap: 10px; }
+body.compact #vd { --vd-top: 44px; gap: 10px; }
+#vd .kt { font-size: 18px; font-weight: 400; line-height: 1.2; flex: none; }
+body.compact #vd .kt { font-size: 14px; }
 .chips { display: flex; gap: 6px; flex-wrap: wrap; }
 .chip { border: 1px solid var(--vd-line); background: var(--vd-bg); border-radius: 999px; padding: 5px 12px 5px 6px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 500; }
 .chip i { width: 14px; height: 14px; border-radius: 50%; }
@@ -133,6 +135,13 @@ function handleMessage(data) {
   render();
 }
 
+// Überschrift statt Symcon-Kacheltitel (Titel und Vergrößern in den visuellen Einstellungen ausgeblendet).
+// Leere Eigenschaft „Überschrift“ = alter Abstand für den Symcon-Titel. In der kleinen Ansicht kleiner.
+function kt(s, el) {
+  var t = s && s.title ? String(s.title) : '', c = document.body.classList.contains('compact');
+  el.style.setProperty('--vd-top', t ? (c ? '8px' : '16px') : '');
+  return t ? '<div class="kt">' + esc(t) + '</div>' : '';
+}
 function mode() { return document.body.classList.contains('dark') ? 1 : 0; }
 function swatch(colors, big) {
   var i = mode();
@@ -187,7 +196,7 @@ function render() {
 
   h += '<div class="row full"><button class="btn" id="apply">Jetzt anwenden</button><span class="msg">' + esc(VD.msg || '') + '</span></div>';
   h += '<span class="meta full">Zuletzt angewendet: ' + esc(s.last || '–') + '</span>';
-  el.innerHTML = h;
+  el.innerHTML = kt(s, el) + h;
   bind();
 }
 

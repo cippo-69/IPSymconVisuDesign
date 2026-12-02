@@ -69,6 +69,7 @@ class VisuDesign extends IPSModule
             $this->RegisterPropertyInteger($this->Prop($token, false), $light);
             $this->RegisterPropertyInteger($this->Prop($token, true), $dark);
         }
+        $this->RegisterPropertyString('TileTitle', 'Visu Design'); // Überschrift in der Kachel, leer = keine
         $this->RegisterPropertyBoolean('ApplySchedules', false);
         $this->RegisterPropertyString('ScheduleRules', json_encode(self::DEFAULT_RULES));
         $this->RegisterPropertyBoolean('ApplyPresentations', false);
@@ -213,6 +214,7 @@ class VisuDesign extends IPSModule
             $colors[$token] = $hexPair($p);
         }
         return [
+            'title'   => $this->ReadPropertyString('TileTitle'),
             'design'  => $this->GetCSS(),
             'current' => $this->CurrentThemeName(),
             'themes'  => $themes,
@@ -250,6 +252,7 @@ class VisuDesign extends IPSModule
 
         return json_encode([
             'elements' => [
+                ['type' => 'ValidationTextBox', 'name' => 'TileTitle', 'caption' => 'Überschrift in der eigenen Kachel (leer = keine)', 'width' => '400px'],
                 ['type' => 'ExpansionPanel', 'caption' => 'Farben' . ($current !== '' ? ' – Theme „' . $current . '“' : ' – eigene Farben'), 'items' => $colorRows],
                 ['type' => 'ExpansionPanel', 'caption' => 'Anwenden auf', 'items' => [
                     ['type' => 'CheckBox', 'name' => 'ApplySchedules', 'caption' => 'Wochenpläne: Farben der Aktionen nach den Regeln unten'],
