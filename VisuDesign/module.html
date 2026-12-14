@@ -95,6 +95,34 @@ body.compact #vd .kt { font-size: 14px; }
 
 <script>
 var VD = { s: null, open: false, edit: null, arm: '', busy: false, msg: '' };
+/* Texte DE/EN/ES; die Sprache kommt vom Modul (Eigenschaft Sprachvariable), ohne Angabe Deutsch */
+var TX = {
+  theme:    ['Theme', 'Theme', 'Tema'],
+  own:      ['Eigene Farben', 'Custom colours', 'Colores propios'],
+  builtin:  ['eingebaut', 'built-in', 'integrado'],
+  custom:   ['eigenes', 'custom', 'propio'],
+  del:      ['Löschen', 'Delete', 'Eliminar'],
+  delsure:  ['Wirklich löschen?', 'Really delete?', '¿Eliminar de verdad?'],
+  adjust:   ['Farben anpassen', 'Adjust colours', 'Ajustar colores'],
+  light:    ['hell', 'light', 'claro'],
+  dark:     ['dunkel', 'dark', 'oscuro'],
+  take:     ['Übernehmen', 'Apply', 'Aplicar'],
+  discard:  ['Verwerfen', 'Discard', 'Descartar'],
+  name:     ['Name für eigenes Theme', 'Name for custom theme', 'Nombre del tema propio'],
+  save:     ['Als Theme speichern', 'Save as theme', 'Guardar como tema'],
+  savenote: ['Gespeichert werden die übernommenen Farben. Eingebaute Themes bleiben unverändert.', 'The applied colours are saved. Built-in themes stay unchanged.', 'Se guardan los colores aplicados. Los temas integrados no cambian.'],
+  apply:    ['Jetzt anwenden', 'Apply now', 'Aplicar ahora'],
+  last:     ['Zuletzt angewendet: ', 'Last applied: ', 'Última aplicación: '],
+  loading:  ['Lade „%s“ …', 'Loading “%s” …', 'Cargando «%s» …'],
+  deleted:  ['„%s“ gelöscht', '“%s” deleted', '«%s» eliminado'],
+  taking:   ['Farben werden übernommen …', 'Applying colours …', 'Aplicando colores …'],
+  noname:   ['Bitte einen Namen eingeben', 'Please enter a name', 'Introduzca un nombre'],
+  nobuilt:  ['Eingebaute Themes können nicht überschrieben werden', 'Built-in themes cannot be overwritten', 'Los temas integrados no se pueden sobrescribir'],
+  first:    ['Erst „Übernehmen“, dann speichern', 'Apply first, then save', 'Primero aplicar, luego guardar'],
+  saved:    ['Gespeichert als „%s“', 'Saved as “%s”', 'Guardado como «%s»'],
+  applying: ['Wird angewendet …', 'Applying …', 'Aplicando …']
+};
+function L(k, a) { var i = { en: 1, es: 2 }[VD.s && VD.s.lang] || 0, t = TX[k][i]; return a === undefined ? t : t.replace('%s', a); }
 var ORDER = ['accent', 'warm', 'water', 'sun', 'warn', 'alarm', 'fg', 'muted', 'on'];
 var CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
 var CHEV = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg>';
@@ -159,7 +187,7 @@ function render() {
   if (!s) return;
   theme();
   var h = '';
-  h += '<div class="cur"><span class="lbl">Theme</span><b>' + esc(s.current || 'Eigene Farben') + '</b></div>';
+  h += '<div class="cur"><span class="lbl">' + L('theme') + '</span><b>' + esc(s.current || L('own')) + '</b></div>';
 
   // klein: Chips
   h += '<div class="chips">' + s.themes.map(function (t) {
@@ -173,29 +201,29 @@ function render() {
       + '<span class="chk">' + CHECK + '</span>'
       + '<span class="nm">' + esc(t.name) + '</span>'
       + swatch(t.colors, true)
-      + (t.builtin ? '<span class="own lbl">eingebaut</span>' : '<span class="own lbl">eigenes</span><button class="del' + (VD.arm === t.name ? ' arm' : '') + '" data-del="' + esc(t.name) + '">' + (VD.arm === t.name ? 'Wirklich löschen?' : 'Löschen') + '</button>')
+      + (t.builtin ? '<span class="own lbl">' + L('builtin') + '</span>' : '<span class="own lbl">' + L('custom') + '</span><button class="del' + (VD.arm === t.name ? ' arm' : '') + '" data-del="' + esc(t.name) + '">' + (VD.arm === t.name ? L('delsure') : L('del')) + '</button>')
       + '</div>';
   }).join('') + '</div>';
 
   // Farben anpassen
   var c = VD.edit || s.colors;
-  h += '<div class="card full"><button class="head' + (VD.open ? ' open' : '') + '" id="tgl"><span class="lbl">Farben anpassen</span>' + CHEV + '</button>';
+  h += '<div class="card full"><button class="head' + (VD.open ? ' open' : '') + '" id="tgl"><span class="lbl">' + L('adjust') + '</span>' + CHEV + '</button>';
   if (VD.open) {
-    h += '<div class="cols"><span></span><span class="h lbl">hell</span><span class="h lbl">dunkel</span>';
+    h += '<div class="cols"><span></span><span class="h lbl">' + L('light') + '</span><span class="h lbl">' + L('dark') + '</span>';
     ORDER.forEach(function (t) {
       h += '<span class="cap">' + esc(s.tokens[t]) + '</span>';
       [0, 1].forEach(function (i) {
-        h += '<span class="pick"><input type="color" data-t="' + t + '" data-i="' + i + '" value="' + c[t][i].toLowerCase() + '" aria-label="' + esc(s.tokens[t]) + (i ? ' dunkel' : ' hell') + '"><span class="hex">' + c[t][i] + '</span></span>';
+        h += '<span class="pick"><input type="color" data-t="' + t + '" data-i="' + i + '" value="' + c[t][i].toLowerCase() + '" aria-label="' + esc(s.tokens[t]) + ' ' + (i ? L('dark') : L('light')) + '"><span class="hex">' + c[t][i] + '</span></span>';
       });
     });
-    h += '</div><div class="row"><button class="btn solid" id="set"' + (dirty() ? '' : ' disabled') + '>Übernehmen</button><button class="btn" id="undo"' + (dirty() ? '' : ' disabled') + '>Verwerfen</button></div>';
-    h += '<div class="row"><input type="text" id="nm" placeholder="Name für eigenes Theme" maxlength="40" value="' + esc(VD.name || '') + '"><button class="btn" id="save">Als Theme speichern</button></div>';
-    h += '<span class="meta">Gespeichert werden die übernommenen Farben. Eingebaute Themes bleiben unverändert.</span>';
+    h += '</div><div class="row"><button class="btn solid" id="set"' + (dirty() ? '' : ' disabled') + '>' + L('take') + '</button><button class="btn" id="undo"' + (dirty() ? '' : ' disabled') + '>' + L('discard') + '</button></div>';
+    h += '<div class="row"><input type="text" id="nm" placeholder="' + esc(L('name')) + '" maxlength="40" value="' + esc(VD.name || '') + '"><button class="btn" id="save">' + L('save') + '</button></div>';
+    h += '<span class="meta">' + L('savenote') + '</span>';
   }
   h += '</div>';
 
-  h += '<div class="row full"><button class="btn" id="apply">Jetzt anwenden</button><span class="msg">' + esc(VD.msg || '') + '</span></div>';
-  h += '<span class="meta full">Zuletzt angewendet: ' + esc(s.last || '–') + '</span>';
+  h += '<div class="row full"><button class="btn" id="apply">' + L('apply') + '</button><span class="msg">' + esc(VD.msg || '') + '</span></div>';
+  h += '<span class="meta full">' + L('last') + esc(s.last || '–') + '</span>';
   el.innerHTML = kt(s, el) + h;
   bind();
 }
@@ -206,7 +234,7 @@ function bind() {
       if (ev.target.closest('[data-del]')) return;
       var n = b.getAttribute('data-load');
       if (n === VD.s.current || VD.busy) return;
-      wait(); VD.edit = null; VD.arm = ''; VD.msg = 'Lade „' + n + '“ …';
+      wait(); VD.edit = null; VD.arm = ''; VD.msg = L('loading', n);
       send('LoadTheme', n); render();
     };
     b.onkeydown = function (ev) { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); b.onclick(ev); } };
@@ -216,7 +244,7 @@ function bind() {
       ev.stopPropagation();
       var n = b.getAttribute('data-del');
       if (VD.arm !== n) { VD.arm = n; render(); setTimeout(function () { if (VD.arm === n) { VD.arm = ''; render(); } }, 4000); return; }
-      VD.arm = ''; VD.msg = '„' + n + '“ gelöscht'; send('DeleteTheme', n); render();
+      VD.arm = ''; VD.msg = L('deleted', n); send('DeleteTheme', n); render();
     };
   });
   var t = document.getElementById('tgl');
@@ -232,7 +260,7 @@ function bind() {
     inp.onchange = function () { render(); };
   });
   var set = document.getElementById('set');
-  if (set) set.onclick = function () { if (!dirty()) return; wait(); VD.msg = 'Farben werden übernommen …'; send('SetColors', JSON.stringify(VD.edit)); };
+  if (set) set.onclick = function () { if (!dirty()) return; wait(); VD.msg = L('taking'); send('SetColors', JSON.stringify(VD.edit)); };
   var undo = document.getElementById('undo');
   if (undo) undo.onclick = function () { VD.edit = null; render(); };
   var nm = document.getElementById('nm');
@@ -243,12 +271,12 @@ function bind() {
   var save = document.getElementById('save');
   if (save) save.onclick = function () {
     var n = (VD.name || '').trim();
-    if (!n) { VD.msg = 'Bitte einen Namen eingeben'; render(); return; }
-    if (VD.s.themes.some(function (x) { return x.builtin && x.name === n; })) { VD.msg = 'Eingebaute Themes können nicht überschrieben werden'; render(); return; }
-    if (dirty()) { VD.msg = 'Erst „Übernehmen“, dann speichern'; render(); return; }
-    VD.msg = 'Gespeichert als „' + n + '“'; VD.name = ''; send('SaveTheme', n);
+    if (!n) { VD.msg = L('noname'); render(); return; }
+    if (VD.s.themes.some(function (x) { return x.builtin && x.name === n; })) { VD.msg = L('nobuilt'); render(); return; }
+    if (dirty()) { VD.msg = L('first'); render(); return; }
+    VD.msg = L('saved', n); VD.name = ''; send('SaveTheme', n);
   };
   var ap = document.getElementById('apply');
-  if (ap) ap.onclick = function () { VD.msg = 'Wird angewendet …'; send('Apply', true); render(); };
+  if (ap) ap.onclick = function () { VD.msg = L('applying'); send('Apply', true); render(); };
 }
 </script>

@@ -51,6 +51,41 @@ class VisuDesign extends IPSModule
             'warm' => [0x9C2F1E, 0xE8876B], 'water' => [0x2E5F9E, 0x8FB4E6], 'sun' => [0x7A6000, 0xF2CF63], 'warn' => [0x8A5300, 0xF0B44C], 'alarm' => [0xB3261E, 0xFF7262]
         ]
     ];
+    /** Sprachen der Kachel (Wert der Sprachvariable 0/1/2); ohne Sprachvariable Deutsch */
+    private const LANGS = ['de', 'en', 'es'];
+
+    /** Farbrollen in der Kachel: Rolle => [en, es]; Deutsch steht in TOKENS */
+    private const TOKENS_I18N = [
+        'fg'     => ['Text', 'Texto'],
+        'muted'  => ['Secondary text', 'Texto secundario'],
+        'accent' => ['Accent (controls, active, OK)', 'Acento (mandos, activo, OK)'],
+        'on'     => ['Text on accent and alarm areas', 'Texto sobre acento y alarma'],
+        'warm'   => ['Warmth (heating)', 'Calor (calefacción)'],
+        'water'  => ['Water, cool, setback', 'Agua, frío, reducción'],
+        'sun'    => ['Sun, PV, light', 'Sol, FV, luz'],
+        'warn'   => ['Warning', 'Aviso'],
+        'alarm'  => ['Alarm (area only)', 'Alarma (solo superficie)']
+    ];
+
+    /** Meldungen der Kachel: Schlüssel => [de, en, es]; %s/%d wie sprintf */
+    private const MSG = [
+        'invalid'    => ['Ungültige Farben', 'Invalid colours', 'Colores no válidos'],
+        'taken'      => ['%d Farben übernommen', '%d colours applied', '%d colores aplicados'],
+        'nochange'   => ['Keine Änderung', 'No change', 'Sin cambios'],
+        'noname'     => ['Bitte einen Namen eingeben', 'Please enter a name', 'Introduzca un nombre'],
+        'builtin'    => ['Eingebaute Themes können nicht überschrieben werden', 'Built-in themes cannot be overwritten', 'Los temas integrados no se pueden sobrescribir'],
+        'nodelete'   => ['Eingebaute Themes können nicht gelöscht werden', 'Built-in themes cannot be deleted', 'Los temas integrados no se pueden eliminar'],
+        'saved'      => ['Gespeichert als „%s“', 'Saved as “%s”', 'Guardado como «%s»'],
+        'deleted'    => ['„%s“ gelöscht', '“%s” deleted', '«%s» eliminado'],
+        'inactive'   => ['inaktiv – es gilt Instanz %d', 'inactive – instance %d applies', 'inactivo – se aplica la instancia %d'],
+        'applied'    => ['%s – geändert: %d Wochenplan-Aktionen, %d Darstellungen, %d Profilfarben, Kachel-Visu %s',
+                         '%s – changed: %d schedule actions, %d presentations, %d profile colours, tile visu %s',
+                         '%s – modificado: %d acciones de horario, %d presentaciones, %d colores de perfil, visu de mosaicos %s'],
+        'visu_none'  => ['nicht gewählt', 'not selected', 'no seleccionada'],
+        'visu_yes'   => ['ja', 'yes', 'sí'],
+        'visu_no'    => ['nein', 'no', 'no']
+    ];
+
     /** Grund, gegen den Text in Akzentfarbe geprüft wird: hell Weiß, dunkel Kachelgrund der Visu */
     private const GROUND = ['light' => 0xFFFFFF, 'dark' => 0x323437];
     private const DEFAULT_THEME = 'Farbkonzept W5x';
@@ -77,10 +112,12 @@ class VisuDesign extends IPSModule
         $this->RegisterPropertyInteger('VisuID', 0);
         $this->RegisterPropertyString('Exclude', '[]');
         $this->RegisterPropertyString('AlarmWords', 'Alarm, Fehler, Störung, Error');
+        $this->RegisterPropertyInteger('LanguageVar', 0); // Sprache der Kachel: Variable mit 0 = DE, 1 = EN, 2 = ES; 0 = immer Deutsch
 
         $this->RegisterAttributeString('Themes', '{}');     // eigene Themes: Name => Rolle => [hell, dunkel]
         $this->RegisterAttributeString('ColorMap', '{}');   // Farbstelle => {t: Rolle|null, o: ursprüngliche Farbe}
         $this->RegisterAttributeString('LastApply', '');
+        $this->RegisterAttributeString('LastApplyData', '');  // dasselbe als Werte, für die Kachel in ihrer Sprache
 
         $this->RegisterTimer('Reapply', 0, 'W5D_Apply($_IPS[\'TARGET\']);');
 
@@ -91,6 +128,18 @@ class VisuDesign extends IPSModule
     {
         parent::ApplyChanges();
         $this->RegisterMessage(0, IPS_KERNELSTARTED);
+        // Sprachvariable beobachten (alte Registrierungen außer dem Kernel-Start lösen)
+        foreach ($this->GetMessageList() as $sender => $msgs) {
+            if ($sender !== 0) {
+                foreach ($msgs as $m) {
+                    $this->UnregisterMessage($sender, $m);
+                }
+            }
+        }
+        $lv = $this->ReadPropertyInteger('LanguageVar');
+        if ($lv > 0 && IPS_VariableExists($lv)) {
+            $this->RegisterMessage($lv, VM_UPDATE);
+        }
         if (!$this->IsPrimary()) {
             $this->SetSummary('inaktiv – es gilt Instanz ' . $this->PrimaryID());
             $this->SetTimerInterval('Reapply', 0);
@@ -131,14 +180,15 @@ class VisuDesign extends IPSModule
                 break;
             case 'DeleteTheme':
                 if (isset(self::THEMES[(string) $Value])) {
-                    $msg = 'Eingebaute Themes können nicht gelöscht werden';
+                    $msg = $this->T('nodelete');
                 } else {
                     $this->DeleteTheme((string) $Value);
-                    $msg = '„' . $Value . '“ gelöscht';
+                    $msg = $this->T('deleted', (string) $Value);
                 }
                 break;
             case 'Apply':
-                $msg = $this->Apply();
+                $this->Apply();
+                $msg = $this->LastApplyText();
                 break;
             default:
                 throw new Exception('Unbekannte Aktion ' . $Ident);
@@ -151,7 +201,7 @@ class VisuDesign extends IPSModule
     {
         $in = json_decode($JSON, true);
         if (!is_array($in)) {
-            return 'Ungültige Farben';
+            return $this->T('invalid');
         }
         $n = 0;
         foreach (self::TOKENS as $token => $caption) {
@@ -173,20 +223,20 @@ class VisuDesign extends IPSModule
         if ($n > 0) {
             IPS_ApplyChanges($this->InstanceID);
         }
-        return $n > 0 ? $n . ' Farben übernommen' : 'Keine Änderung';
+        return $n > 0 ? $this->T('taken', $n) : $this->T('nochange');
     }
 
     private function SaveThemeChecked(string $Name): string
     {
         $Name = trim($Name);
         if ($Name === '') {
-            return 'Bitte einen Namen eingeben';
+            return $this->T('noname');
         }
         if (isset(self::THEMES[$Name])) {
-            return 'Eingebaute Themes können nicht überschrieben werden';
+            return $this->T('builtin');
         }
         $this->SaveTheme($Name);
-        return 'Gespeichert als „' . $Name . '“';
+        return $this->T('saved', $Name);
     }
 
     private function Push(string $msg = ''): void
@@ -213,14 +263,22 @@ class VisuDesign extends IPSModule
         foreach ($this->CurrentColors() as $token => $p) {
             $colors[$token] = $hexPair($p);
         }
+        $lang = $this->Lang();
+        $tokens = self::TOKENS;
+        if ($lang !== 'de') {
+            foreach (self::TOKENS_I18N as $t => $tr) {
+                $tokens[$t] = $tr[$lang === 'en' ? 0 : 1];
+            }
+        }
         return [
+            'lang'    => $lang,
             'title'   => $this->ReadPropertyString('TileTitle'),
             'design'  => $this->GetCSS(),
             'current' => $this->CurrentThemeName(),
             'themes'  => $themes,
             'colors'  => $colors,
-            'tokens'  => self::TOKENS,
-            'last'    => $this->ReadAttributeString('LastApply')
+            'tokens'  => $tokens,
+            'last'    => $this->LastApplyText()
         ];
     }
 
@@ -228,6 +286,9 @@ class VisuDesign extends IPSModule
     {
         if ($Message === IPS_KERNELSTARTED && $this->IsPrimary()) {
             $this->Apply();
+        }
+        if ($Message === VM_UPDATE && $SenderID === $this->ReadPropertyInteger('LanguageVar')) {
+            $this->Push();   // Sprache der Kachel umschalten
         }
     }
 
@@ -253,6 +314,7 @@ class VisuDesign extends IPSModule
         return json_encode([
             'elements' => [
                 ['type' => 'ValidationTextBox', 'name' => 'TileTitle', 'caption' => 'Überschrift in der eigenen Kachel (leer = keine)', 'width' => '400px'],
+                ['type' => 'SelectVariable', 'name' => 'LanguageVar', 'caption' => 'Sprache der Kachel: Variable mit 0 = Deutsch, 1 = English, 2 = Español (leer = Deutsch)', 'width' => '640px'],
                 ['type' => 'ExpansionPanel', 'caption' => 'Farben' . ($current !== '' ? ' – Theme „' . $current . '“' : ' – eigene Farben'), 'items' => $colorRows],
                 ['type' => 'ExpansionPanel', 'caption' => 'Anwenden auf', 'items' => [
                     ['type' => 'CheckBox', 'name' => 'ApplySchedules', 'caption' => 'Wochenpläne: Farben der Aktionen nach den Regeln unten'],
@@ -461,9 +523,10 @@ class VisuDesign extends IPSModule
         $prof = $this->ReadPropertyBoolean('ApplyProfiles') ? $this->ApplyProfiles($map, $exclude, false) : 0;
         $visu = $this->ApplyVisu();
         $this->WriteAttributeString('ColorMap', json_encode($map));
-        $msg = sprintf('%s – geändert: %d Wochenplan-Aktionen, %d Darstellungen, %d Profilfarben, Kachel-Visu %s',
-            date('d.m.Y H:i'), $plan, $pres, $prof, $visu === null ? 'nicht gewählt' : ($visu ? 'ja' : 'nein'));
+        $msg = sprintf(self::MSG['applied'][0],
+            date('d.m.Y H:i'), $plan, $pres, $prof, $visu === null ? self::MSG['visu_none'][0] : ($visu ? self::MSG['visu_yes'][0] : self::MSG['visu_no'][0]));
         $this->WriteAttributeString('LastApply', $msg);
+        $this->WriteAttributeString('LastApplyData', json_encode(['ts' => time(), 'plan' => $plan, 'pres' => $pres, 'prof' => $prof, 'visu' => $visu]));
         $this->SendDebug('Apply', $msg, 0);
         return $msg;
     }
@@ -762,6 +825,36 @@ class VisuDesign extends IPSModule
     private function Hex(int $rgb): string
     {
         return sprintf('#%06X', $rgb & 0xFFFFFF);
+    }
+
+    /** Sprache der Kachel aus der Sprachvariable (0 = de, 1 = en, 2 = es); ohne Variable Deutsch. */
+    private function Lang(): string
+    {
+        $id = $this->ReadPropertyInteger('LanguageVar');
+        if ($id <= 0 || !IPS_VariableExists($id)) {
+            return 'de';
+        }
+        return self::LANGS[(int) GetValue($id)] ?? 'de';
+    }
+
+    /** Meldung in der Sprache der Kachel. */
+    private function T(string $key, ...$args): string
+    {
+        $i = (int) array_search($this->Lang(), self::LANGS, true);
+        $f = self::MSG[$key][$i] ?? self::MSG[$key][0] ?? $key;
+        return $args ? vsprintf($f, $args) : $f;
+    }
+
+    /** „Zuletzt angewendet“ in der Sprache der Kachel; ältere Stände ohne Werte bleiben im gespeicherten Text. */
+    private function LastApplyText(): string
+    {
+        $d = json_decode($this->ReadAttributeString('LastApplyData'), true);
+        if (!is_array($d)) {
+            return $this->ReadAttributeString('LastApply');
+        }
+        $visu = $d['visu'] === null ? $this->T('visu_none') : ($d['visu'] ? $this->T('visu_yes') : $this->T('visu_no'));
+        $fmt = ['de' => 'd.m.Y H:i', 'en' => 'Y-m-d H:i', 'es' => 'd/m/Y H:i'][$this->Lang()];
+        return $this->T('applied', date($fmt, (int) $d['ts']), (int) $d['plan'], (int) $d['pres'], (int) $d['prof'], $visu);
     }
 
     private function Prop(string $token, bool $dark): string
