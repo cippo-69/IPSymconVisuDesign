@@ -173,6 +173,17 @@ class VisuDesign extends IPSModule
     public function RequestAction($Ident, $Value)
     {
         $msg = '';
+        // Ab 1.12.0 brauchen alle Änderungen aus der Kachel das Admin-Passwort, sofern eins gesetzt ist.
+        // Die Kachel schickt dann {"v": Wert, "pw": Passwort}; ohne Admin-Passwort kommt der Wert direkt.
+        if (in_array($Ident, ['LoadTheme', 'SetColors', 'SaveTheme', 'DeleteTheme', 'Apply'], true) && $this->HasAdminPassword()) {
+            $in = is_string($Value) ? json_decode($Value, true) : null;
+            $r = $this->CheckAdminPassword(is_array($in) && isset($in['pw']) ? (string) $in['pw'] : '');
+            if ($r !== 'ok') {
+                $this->Push($this->T($r === 'locked' ? 'pw_locked' : 'pw_wrong'), true);
+                return;
+            }
+            $Value = $in['v'] ?? '';
+        }
         switch ($Ident) {
             case 'LoadTheme':
                 $this->LoadTheme((string) $Value);   // ApplyChanges sendet den neuen Zustand
@@ -192,12 +203,6 @@ class VisuDesign extends IPSModule
                 }
                 break;
             case 'Apply':
-                // Wert aus der Kachel: Passwort (ab 1.11.0), sonst true
-                $r = $this->CheckAdminPassword(is_string($Value) ? $Value : '');
-                if ($r === 'wrong' || $r === 'locked') {
-                    $msg = $this->T('pw_' . $r);
-                    break;
-                }
                 $this->Apply();
                 $msg = $this->LastApplyText();
                 break;
@@ -250,11 +255,14 @@ class VisuDesign extends IPSModule
         return $this->T('saved', $Name);
     }
 
-    private function Push(string $msg = ''): void
+    private function Push(string $msg = '', bool $pwErr = false): void
     {
         $state = $this->TileState();
         if ($msg !== '') {
             $state['msg'] = $msg;
+        }
+        if ($pwErr) {
+            $state['pwerr'] = true;   // Kachel vergisst das zwischengespeicherte Passwort
         }
         $this->UpdateVisualizationValue(json_encode($state));
     }

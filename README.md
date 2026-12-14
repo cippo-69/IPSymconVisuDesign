@@ -59,7 +59,7 @@ Die Kachel spricht Deutsch, Englisch oder Spanisch. Unter „Sprache der Kachel�
 
 ## Admin-Passwort
 
-Unter „Admin-Passwort für Freigaben in Kacheln“ wird ein Passwort einmal zentral gesetzt. Diese Kachel fragt es vor „Jetzt anwenden“ ab; andere Module nutzen es für ihre Freigaben (z. B. Bewässern in MdC Gardena). Geprüft wird im Modul; nach 5 Fehlversuchen sind alle Freigaben 5 Minuten gesperrt. Leer = ohne Abfrage. Theme-Auswahl, Farben und das Konfigurationsformular bleiben ohne Passwort.
+Unter „Admin-Passwort für Freigaben in Kacheln“ wird ein Passwort einmal zentral gesetzt. Diese Kachel fragt es ab 1.12.0 vor jeder Änderung ab (Theme wählen, Farben übernehmen, Theme speichern oder löschen, Jetzt anwenden) und merkt es sich danach 2 Minuten nur in der geöffneten Kachel, damit mehrere Schritte hintereinander ohne erneute Eingabe gehen; andere Module nutzen es für ihre Freigaben (z. B. Bewässern in MdC Gardena). Geprüft wird im Modul; nach 5 Fehlversuchen sind alle Freigaben 5 Minuten gesperrt. Leer = ohne Abfrage. Das Konfigurationsformular in der Konsole bleibt ohne Passwort.
 
 Für eigene Module:
 
