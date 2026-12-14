@@ -83,7 +83,9 @@ class VisuDesign extends IPSModule
                          '%s – modificado: %d acciones de horario, %d presentaciones, %d colores de perfil, visu de mosaicos %s'],
         'visu_none'  => ['nicht gewählt', 'not selected', 'no seleccionada'],
         'visu_yes'   => ['ja', 'yes', 'sí'],
-        'visu_no'    => ['nein', 'no', 'no']
+        'visu_no'    => ['nein', 'no', 'no'],
+        'pw_wrong'   => ['Passwort falsch', 'Wrong password', 'Contraseña incorrecta'],
+        'pw_locked'  => ['Zu viele Versuche, bitte 5 min warten', 'Too many attempts, please wait 5 min', 'Demasiados intentos, espere 5 min']
     ];
 
     /** Grund, gegen den Text in Akzentfarbe geprüft wird: hell Weiß, dunkel Kachelgrund der Visu */
@@ -112,12 +114,15 @@ class VisuDesign extends IPSModule
         $this->RegisterPropertyInteger('VisuID', 0);
         $this->RegisterPropertyString('Exclude', '[]');
         $this->RegisterPropertyString('AlarmWords', 'Alarm, Fehler, Störung, Error');
+        $this->RegisterPropertyString('ApplyPassword', ''); // Passwort für „Jetzt anwenden“ in der Kachel, leer = ohne
         $this->RegisterPropertyInteger('LanguageVar', 0); // Sprache der Kachel: Variable mit 0 = DE, 1 = EN, 2 = ES; 0 = immer Deutsch
 
         $this->RegisterAttributeString('Themes', '{}');     // eigene Themes: Name => Rolle => [hell, dunkel]
         $this->RegisterAttributeString('ColorMap', '{}');   // Farbstelle => {t: Rolle|null, o: ursprüngliche Farbe}
         $this->RegisterAttributeString('LastApply', '');
-        $this->RegisterAttributeString('LastApplyData', '');  // dasselbe als Werte, für die Kachel in ihrer Sprache
+        $this->RegisterAttributeString('LastApplyData', '');
+        $this->RegisterAttributeInteger('PwFails', 0);
+        $this->RegisterAttributeInteger('PwLockedUntil', 0);  // dasselbe als Werte, für die Kachel in ihrer Sprache
 
         $this->RegisterTimer('Reapply', 0, 'W5D_Apply($_IPS[\'TARGET\']);');
 
@@ -187,6 +192,12 @@ class VisuDesign extends IPSModule
                 }
                 break;
             case 'Apply':
+                // Wert aus der Kachel: Passwort (ab 1.11.0), sonst true
+                $err = $this->CheckPassword(is_string($Value) ? $Value : '');
+                if ($err !== '') {
+                    $msg = $this->T($err);
+                    break;
+                }
                 $this->Apply();
                 $msg = $this->LastApplyText();
                 break;
@@ -272,6 +283,7 @@ class VisuDesign extends IPSModule
         }
         return [
             'lang'    => $lang,
+            'pw'      => $this->ReadPropertyString('ApplyPassword') !== '',
             'title'   => $this->ReadPropertyString('TileTitle'),
             'design'  => $this->GetCSS(),
             'current' => $this->CurrentThemeName(),
@@ -314,6 +326,7 @@ class VisuDesign extends IPSModule
         return json_encode([
             'elements' => [
                 ['type' => 'ValidationTextBox', 'name' => 'TileTitle', 'caption' => 'Überschrift in der eigenen Kachel (leer = keine)', 'width' => '400px'],
+                ['type' => 'PasswordTextBox', 'name' => 'ApplyPassword', 'caption' => 'Passwort für „Jetzt anwenden“ in der Kachel (leer = ohne)', 'width' => '400px'],
                 ['type' => 'SelectVariable', 'name' => 'LanguageVar', 'caption' => 'Sprache der Kachel: Variable mit 0 = Deutsch, 1 = English, 2 = Español (leer = Deutsch)', 'width' => '640px'],
                 ['type' => 'ExpansionPanel', 'caption' => 'Farben' . ($current !== '' ? ' – Theme „' . $current . '“' : ' – eigene Farben'), 'items' => $colorRows],
                 ['type' => 'ExpansionPanel', 'caption' => 'Anwenden auf', 'items' => [
@@ -825,6 +838,30 @@ class VisuDesign extends IPSModule
     private function Hex(int $rgb): string
     {
         return sprintf('#%06X', $rgb & 0xFFFFFF);
+    }
+
+    /** Passwort für „Jetzt anwenden“ prüfen: '' = in Ordnung, sonst Meldungsschlüssel. Nach 5 Fehlversuchen 5 min Sperre. */
+    private function CheckPassword(string $pw): string
+    {
+        $soll = $this->ReadPropertyString('ApplyPassword');
+        if ($soll === '') {
+            return '';
+        }
+        if ($this->ReadAttributeInteger('PwLockedUntil') > time()) {
+            return 'pw_locked';
+        }
+        if (hash_equals($soll, $pw)) {
+            $this->WriteAttributeInteger('PwFails', 0);
+            return '';
+        }
+        $n = $this->ReadAttributeInteger('PwFails') + 1;
+        if ($n >= 5) {
+            $this->WriteAttributeInteger('PwLockedUntil', time() + 5 * 60);
+            $n = 0;
+        }
+        $this->WriteAttributeInteger('PwFails', $n);
+        $this->SendDebug('Passwort', 'Fehlversuch bei „Jetzt anwenden“', 0);
+        return $n === 0 ? 'pw_locked' : 'pw_wrong';
     }
 
     /** Sprache der Kachel aus der Sprachvariable (0 = de, 1 = en, 2 = es); ohne Variable Deutsch. */

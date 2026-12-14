@@ -89,9 +89,21 @@ body.compact #vd .kt { font-size: 14px; }
 .chip { border: 1px solid var(--vd-line); background: var(--vd-bg); border-radius: 999px; padding: 5px 12px 5px 6px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 500; }
 .chip i { width: 14px; height: 14px; border-radius: 50%; }
 #vd .chip.on { background: var(--vd-accent); border-color: var(--vd-accent); color: var(--vd-on); }
+
+/* Passwortabfrage für „Jetzt anwenden“ */
+#vdpw { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; background: rgba(10,12,14,.6); z-index: 5; }
+#vdpw.open { display: flex; }
+#vdpw .box { width: min(86%, 320px); background: var(--vd-bg2); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); border: 1px solid var(--vd-line); border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+body:not(.dark) #vdpw .box { background: #fff; }
+body.dark #vdpw .box { background: #2A2D31; }
+#vdpw input { width: 100%; min-height: 40px; border: 1px solid var(--vd-line); background: var(--vd-bg); border-radius: 10px; padding: 6px 12px; letter-spacing: .15em; }
+#vdpw .row { justify-content: flex-end; }
+#vdpw .btn { color: var(--vd-acctext); }
+#vdpw .btn.solid { background: var(--vd-accent); color: var(--vd-on); }
 </style>
 
 <div id="vd"></div>
+<div id="vdpw"><div class="box"><b id="vdpwt"></b><input type="password" id="vdpwi" autocomplete="off"><div class="row"><button class="btn" id="vdpwc"></button><button class="btn solid" id="vdpwo"></button></div></div></div>
 
 <script>
 var VD = { s: null, open: false, edit: null, arm: '', busy: false, msg: '' };
@@ -120,7 +132,9 @@ var TX = {
   nobuilt:  ['Eingebaute Themes können nicht überschrieben werden', 'Built-in themes cannot be overwritten', 'Los temas integrados no se pueden sobrescribir'],
   first:    ['Erst „Übernehmen“, dann speichern', 'Apply first, then save', 'Primero aplicar, luego guardar'],
   saved:    ['Gespeichert als „%s“', 'Saved as “%s”', 'Guardado como «%s»'],
-  applying: ['Wird angewendet …', 'Applying …', 'Aplicando …']
+  applying: ['Wird angewendet …', 'Applying …', 'Aplicando …'],
+  pwtitle:  ['Passwort für „Jetzt anwenden“', 'Password for “Apply now”', 'Contraseña para «Aplicar ahora»'],
+  cancel:   ['Abbrechen', 'Cancel', 'Cancelar']
 };
 function L(k, a) { var i = { en: 1, es: 2 }[VD.s && VD.s.lang] || 0, t = TX[k][i]; return a === undefined ? t : t.replace('%s', a); }
 var ORDER = ['accent', 'warm', 'water', 'sun', 'warn', 'alarm', 'fg', 'muted', 'on'];
@@ -277,6 +291,26 @@ function bind() {
     VD.msg = L('saved', n); VD.name = ''; send('SaveTheme', n);
   };
   var ap = document.getElementById('apply');
-  if (ap) ap.onclick = function () { VD.msg = L('applying'); send('Apply', true); render(); };
+  if (ap) ap.onclick = function () {
+    if (VD.s.pw) { pwOpen(); return; }   // Passwort wird im Modul geprüft
+    VD.msg = L('applying'); send('Apply', true); render();
+  };
 }
+
+function pwOpen() {
+  document.getElementById('vdpwt').textContent = L('pwtitle');
+  document.getElementById('vdpwc').textContent = L('cancel');
+  document.getElementById('vdpwo').textContent = L('apply');
+  document.getElementById('vdpw').classList.add('open');
+  var i = document.getElementById('vdpwi'); i.value = ''; setTimeout(function () { i.focus(); }, 50);
+}
+function pwClose() { document.getElementById('vdpw').classList.remove('open'); document.getElementById('vdpwi').value = ''; }
+function pwSend() {
+  var v = document.getElementById('vdpwi').value;
+  if (!v) return;
+  pwClose(); VD.msg = L('applying'); send('Apply', v); render();
+}
+document.getElementById('vdpwo').onclick = pwSend;
+document.getElementById('vdpwc').onclick = pwClose;
+document.getElementById('vdpwi').onkeydown = function (e) { if (e.key === 'Enter') pwSend(); if (e.key === 'Escape') pwClose(); };
 </script>

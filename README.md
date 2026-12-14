@@ -57,6 +57,10 @@ Die Kachel spricht Deutsch, Englisch oder Spanisch. Unter „Sprache der Kachel�
 
 Übersetzt werden alle Texte der Kachel, die Namen der Farbrollen, die Meldungen und „Zuletzt angewendet“. Theme-Namen, die eigene Überschrift (Eigenschaft) und das Konfigurationsformular bleiben unverändert.
 
+## Passwort für „Jetzt anwenden“
+
+Ist unter „Passwort für „Jetzt anwenden“ in der Kachel“ ein Passwort gesetzt, fragt die Kachel vor dem Anwenden danach. Geprüft wird im Modul; nach 5 Fehlversuchen ist die Taste 5 Minuten gesperrt. Leer = ohne Abfrage. Theme-Auswahl und Farben bleiben ohne Passwort; im Konfigurationsformular der Konsole gilt das Passwort nicht.
+
 ## Anwenden auf
 
 Ab Werk aus; im Formular unter „Anwenden auf“ einschalten. Geschrieben werden nur Abweichungen; ein Zeitgeber zieht alle 6 Stunden nach
