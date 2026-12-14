@@ -114,7 +114,7 @@ class VisuDesign extends IPSModule
         $this->RegisterPropertyInteger('VisuID', 0);
         $this->RegisterPropertyString('Exclude', '[]');
         $this->RegisterPropertyString('AlarmWords', 'Alarm, Fehler, Störung, Error');
-        $this->RegisterPropertyString('ApplyPassword', ''); // Passwort für „Jetzt anwenden“ in der Kachel, leer = ohne
+        $this->RegisterPropertyString('AdminPassword', ''); // zentrales Admin-Passwort für Freigaben in Kacheln (diese Kachel: „Jetzt anwenden“), leer = ohne
         $this->RegisterPropertyInteger('LanguageVar', 0); // Sprache der Kachel: Variable mit 0 = DE, 1 = EN, 2 = ES; 0 = immer Deutsch
 
         $this->RegisterAttributeString('Themes', '{}');     // eigene Themes: Name => Rolle => [hell, dunkel]
@@ -193,9 +193,9 @@ class VisuDesign extends IPSModule
                 break;
             case 'Apply':
                 // Wert aus der Kachel: Passwort (ab 1.11.0), sonst true
-                $err = $this->CheckPassword(is_string($Value) ? $Value : '');
-                if ($err !== '') {
-                    $msg = $this->T($err);
+                $r = $this->CheckAdminPassword(is_string($Value) ? $Value : '');
+                if ($r === 'wrong' || $r === 'locked') {
+                    $msg = $this->T('pw_' . $r);
                     break;
                 }
                 $this->Apply();
@@ -283,7 +283,7 @@ class VisuDesign extends IPSModule
         }
         return [
             'lang'    => $lang,
-            'pw'      => $this->ReadPropertyString('ApplyPassword') !== '',
+            'pw'      => $this->HasAdminPassword(),
             'title'   => $this->ReadPropertyString('TileTitle'),
             'design'  => $this->GetCSS(),
             'current' => $this->CurrentThemeName(),
@@ -326,7 +326,7 @@ class VisuDesign extends IPSModule
         return json_encode([
             'elements' => [
                 ['type' => 'ValidationTextBox', 'name' => 'TileTitle', 'caption' => 'Überschrift in der eigenen Kachel (leer = keine)', 'width' => '400px'],
-                ['type' => 'PasswordTextBox', 'name' => 'ApplyPassword', 'caption' => 'Passwort für „Jetzt anwenden“ in der Kachel (leer = ohne)', 'width' => '400px'],
+                ['type' => 'PasswordTextBox', 'name' => 'AdminPassword', 'caption' => 'Admin-Passwort für Freigaben in Kacheln (auch andere Module, z. B. Bewässern; leer = ohne)', 'width' => '520px'],
                 ['type' => 'SelectVariable', 'name' => 'LanguageVar', 'caption' => 'Sprache der Kachel: Variable mit 0 = Deutsch, 1 = English, 2 = Español (leer = Deutsch)', 'width' => '640px'],
                 ['type' => 'ExpansionPanel', 'caption' => 'Farben' . ($current !== '' ? ' – Theme „' . $current . '“' : ' – eigene Farben'), 'items' => $colorRows],
                 ['type' => 'ExpansionPanel', 'caption' => 'Anwenden auf', 'items' => [
@@ -840,19 +840,28 @@ class VisuDesign extends IPSModule
         return sprintf('#%06X', $rgb & 0xFFFFFF);
     }
 
-    /** Passwort für „Jetzt anwenden“ prüfen: '' = in Ordnung, sonst Meldungsschlüssel. Nach 5 Fehlversuchen 5 min Sperre. */
-    private function CheckPassword(string $pw): string
+    /** true, wenn ein Admin-Passwort gesetzt ist (für Kacheln anderer Module: Abfrage anzeigen). */
+    public function HasAdminPassword(): bool
     {
-        $soll = $this->ReadPropertyString('ApplyPassword');
+        return $this->ReadPropertyString('AdminPassword') !== '';
+    }
+
+    /**
+     * Admin-Passwort prüfen, für diese und andere Kacheln (z. B. W5D_CheckAdminPassword($id, $pw) vor einer Freigabe).
+     * Ergebnis: 'ok', 'none' (kein Passwort gesetzt), 'wrong' oder 'locked' (nach 5 Fehlversuchen 5 min gesperrt, für alle Kacheln gemeinsam).
+     */
+    public function CheckAdminPassword(string $Password): string
+    {
+        $soll = $this->ReadPropertyString('AdminPassword');
         if ($soll === '') {
-            return '';
+            return 'none';
         }
         if ($this->ReadAttributeInteger('PwLockedUntil') > time()) {
-            return 'pw_locked';
+            return 'locked';
         }
-        if (hash_equals($soll, $pw)) {
+        if (hash_equals($soll, $Password)) {
             $this->WriteAttributeInteger('PwFails', 0);
-            return '';
+            return 'ok';
         }
         $n = $this->ReadAttributeInteger('PwFails') + 1;
         if ($n >= 5) {
@@ -860,8 +869,8 @@ class VisuDesign extends IPSModule
             $n = 0;
         }
         $this->WriteAttributeInteger('PwFails', $n);
-        $this->SendDebug('Passwort', 'Fehlversuch bei „Jetzt anwenden“', 0);
-        return $n === 0 ? 'pw_locked' : 'pw_wrong';
+        $this->SendDebug('Admin-Passwort', 'Fehlversuch', 0);
+        return $n === 0 ? 'locked' : 'wrong';
     }
 
     /** Sprache der Kachel aus der Sprachvariable (0 = de, 1 = en, 2 = es); ohne Variable Deutsch. */
