@@ -57,6 +57,20 @@ Die Kachel spricht Deutsch, Englisch oder Spanisch. Unter „Sprache der Kachel�
 
 Übersetzt werden alle Texte der Kachel, die Namen der Farbrollen, die Meldungen und „Zuletzt angewendet“. Theme-Namen, die eigene Überschrift (Eigenschaft) und das Konfigurationsformular bleiben unverändert.
 
+## Admin-Passwort
+
+Unter „Admin-Passwort für Freigaben in Kacheln“ wird ein Passwort einmal zentral gesetzt. Diese Kachel fragt es vor „Jetzt anwenden“ ab; andere Module nutzen es für ihre Freigaben (z. B. Bewässern in MdC Gardena). Geprüft wird im Modul; nach 5 Fehlversuchen sind alle Freigaben 5 Minuten gesperrt. Leer = ohne Abfrage. Theme-Auswahl, Farben und das Konfigurationsformular bleiben ohne Passwort.
+
+Für eigene Module:
+
+```php
+$vd = IPS_GetInstanceListByModuleID('{018EEC85-8FFC-4E1F-A966-702C4BBDC2E8}');
+sort($vd);
+if (W5D_HasAdminPassword($vd[0])) {
+    $r = W5D_CheckAdminPassword($vd[0], $pw); // 'ok', 'wrong', 'locked' ('none' ohne Passwort)
+}
+```
+
 ## Anwenden auf
 
 Ab Werk aus; im Formular unter „Anwenden auf“ einschalten. Geschrieben werden nur Abweichungen; ein Zeitgeber zieht alle 6 Stunden nach
