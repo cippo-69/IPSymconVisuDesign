@@ -134,7 +134,8 @@ var TX = {
   saved:    ['Gespeichert als „%s“', 'Saved as “%s”', 'Guardado como «%s»'],
   applying: ['Wird angewendet …', 'Applying …', 'Aplicando …'],
   pwtitle:  ['Admin-Passwort', 'Admin password', 'Contraseña de administrador'],
-  cancel:   ['Abbrechen', 'Cancel', 'Cancelar']
+  cancel:   ['Abbrechen', 'Cancel', 'Cancelar'],
+  ok:       ['OK', 'OK', 'Aceptar']
 };
 function L(k, a) { var i = { en: 1, es: 2 }[VD.s && VD.s.lang] || 0, t = TX[k][i]; return a === undefined ? t : t.replace('%s', a); }
 var ORDER = ['accent', 'warm', 'water', 'sun', 'warn', 'alarm', 'fg', 'muted', 'on'];
@@ -145,6 +146,15 @@ function esc(t) { return String(t).replace(/[&<>"]/g, function (c) { return { '&
 /* Sperre bis zur Antwort des Moduls, spätestens nach 5 s wieder frei */
 function wait() { VD.busy = true; clearTimeout(VD.bt); VD.bt = setTimeout(function () { VD.busy = false; }, 5000); }
 function send(ident, value) { if (typeof requestAction === 'function') requestAction(ident, value); }
+/* Änderung senden; mit Admin-Passwort (ab 1.12.0) wird es abgefragt und 2 min nur in dieser Kachel gemerkt.
+   Geprüft wird immer im Modul. */
+var PW_MERKEN = 2 * 60 * 1000;
+function aendern(ident, value, text) {
+  if (!VD.s || !VD.s.pw) { if (text) VD.msg = text; send(ident, value); render(); return; }
+  if (VD.pw && Date.now() < VD.pwBis) { if (text) VD.msg = text; send(ident, JSON.stringify({v: value, pw: VD.pw})); render(); return; }
+  VD.offen = {ident: ident, value: value, text: text};
+  pwOpen();
+}
 
 /* Dark Mode an der hellen Schriftfarbe der Visu erkennen (wie in den anderen W5x-Kacheln) */
 function theme() {
@@ -171,6 +181,7 @@ function handleMessage(data) {
   if (VD.busy) VD.msg = '';
   VD.busy = false;
   if (VD.s.msg) VD.msg = VD.s.msg;
+  if (VD.s.pwerr) { VD.pw = ''; VD.pwBis = 0; }
   // Bearbeitung verwerfen, wenn sich die Farben von außen geändert haben und nichts angepasst wurde
   if (VD.edit && !dirty()) VD.edit = null;
   if (document.activeElement && document.activeElement.type === 'text') { VD.pending = true; return; }
@@ -248,8 +259,8 @@ function bind() {
       if (ev.target.closest('[data-del]')) return;
       var n = b.getAttribute('data-load');
       if (n === VD.s.current || VD.busy) return;
-      wait(); VD.edit = null; VD.arm = ''; VD.msg = L('loading', n);
-      send('LoadTheme', n); render();
+      wait(); VD.edit = null; VD.arm = '';
+      aendern('LoadTheme', n, L('loading', n));
     };
     b.onkeydown = function (ev) { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); b.onclick(ev); } };
   });
@@ -258,7 +269,7 @@ function bind() {
       ev.stopPropagation();
       var n = b.getAttribute('data-del');
       if (VD.arm !== n) { VD.arm = n; render(); setTimeout(function () { if (VD.arm === n) { VD.arm = ''; render(); } }, 4000); return; }
-      VD.arm = ''; VD.msg = L('deleted', n); send('DeleteTheme', n); render();
+      VD.arm = ''; aendern('DeleteTheme', n, L('deleted', n));
     };
   });
   var t = document.getElementById('tgl');
@@ -274,7 +285,7 @@ function bind() {
     inp.onchange = function () { render(); };
   });
   var set = document.getElementById('set');
-  if (set) set.onclick = function () { if (!dirty()) return; wait(); VD.msg = L('taking'); send('SetColors', JSON.stringify(VD.edit)); };
+  if (set) set.onclick = function () { if (!dirty()) return; wait(); aendern('SetColors', JSON.stringify(VD.edit), L('taking')); };
   var undo = document.getElementById('undo');
   if (undo) undo.onclick = function () { VD.edit = null; render(); };
   var nm = document.getElementById('nm');
@@ -288,29 +299,31 @@ function bind() {
     if (!n) { VD.msg = L('noname'); render(); return; }
     if (VD.s.themes.some(function (x) { return x.builtin && x.name === n; })) { VD.msg = L('nobuilt'); render(); return; }
     if (dirty()) { VD.msg = L('first'); render(); return; }
-    VD.msg = L('saved', n); VD.name = ''; send('SaveTheme', n);
+    VD.name = ''; aendern('SaveTheme', n, L('saved', n));
   };
   var ap = document.getElementById('apply');
   if (ap) ap.onclick = function () {
-    if (VD.s.pw) { pwOpen(); return; }   // Passwort wird im Modul geprüft
-    VD.msg = L('applying'); send('Apply', true); render();
+    aendern('Apply', true, L('applying'));
   };
 }
 
 function pwOpen() {
   document.getElementById('vdpwt').textContent = L('pwtitle');
   document.getElementById('vdpwc').textContent = L('cancel');
-  document.getElementById('vdpwo').textContent = L('apply');
+  document.getElementById('vdpwo').textContent = L('ok');
   document.getElementById('vdpw').classList.add('open');
   var i = document.getElementById('vdpwi'); i.value = ''; setTimeout(function () { i.focus(); }, 50);
 }
 function pwClose() { document.getElementById('vdpw').classList.remove('open'); document.getElementById('vdpwi').value = ''; }
+function pwAbbruch() { pwClose(); VD.offen = null; VD.busy = false; render(); }
 function pwSend() {
   var v = document.getElementById('vdpwi').value;
-  if (!v) return;
-  pwClose(); VD.msg = L('applying'); send('Apply', v); render();
+  if (!v || !VD.offen) return;
+  var o = VD.offen; VD.offen = null;
+  VD.pw = v; VD.pwBis = Date.now() + PW_MERKEN;
+  pwClose(); aendern(o.ident, o.value, o.text);
 }
 document.getElementById('vdpwo').onclick = pwSend;
-document.getElementById('vdpwc').onclick = pwClose;
-document.getElementById('vdpwi').onkeydown = function (e) { if (e.key === 'Enter') pwSend(); if (e.key === 'Escape') pwClose(); };
+document.getElementById('vdpwc').onclick = pwAbbruch;
+document.getElementById('vdpwi').onkeydown = function (e) { if (e.key === 'Enter') pwSend(); if (e.key === 'Escape') pwAbbruch(); };
 </script>
