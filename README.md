@@ -51,6 +51,12 @@ Die Instanz ist zugleich eine Kachel für die Kachel-Visu (HTML-SDK); einfach di
 - Kleine Kachel (unter 300 px Höhe): aktives Theme und Theme-Auswahl als Chips.
 - Die Kachel färbt sich selbst mit dem gewählten Theme um.
 
+## Sprache der Kachel
+
+Die Kachel spricht Deutsch, Englisch oder Spanisch. Unter „Sprache der Kachel“ eine Integer-Variable wählen, die 0 = Deutsch, 1 = English, 2 = Español enthält (z. B. eine gemeinsame Sprachvariable der Visu). Ändert sich der Wert, schaltet die Kachel sofort um. Ohne Variable bleibt alles Deutsch wie bisher.
+
+Übersetzt werden alle Texte der Kachel, die Namen der Farbrollen, die Meldungen und „Zuletzt angewendet“. Theme-Namen, die eigene Überschrift (Eigenschaft) und das Konfigurationsformular bleiben unverändert.
+
 ## Anwenden auf
 
 Ab Werk aus; im Formular unter „Anwenden auf“ einschalten. Geschrieben werden nur Abweichungen; ein Zeitgeber zieht alle 6 Stunden nach
